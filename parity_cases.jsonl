@@ -1,0 +1,4 @@
+{"name":"version","args":["--version"],"stdout_contains":"GNU Awk 5.4.0"}
+{"name":"simple-print","args":["BEGIN { print \"hello\" }"],"stdout":"hello\n"}
+{"name":"field-split","args":["{ print $2 }"],"stdin":"one two three\n","stdout":"two\n"}
+{"name":"exit-status","args":["BEGIN { exit 7 }"],"exit":7}

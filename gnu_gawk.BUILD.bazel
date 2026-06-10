@@ -1,0 +1,171 @@
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+
+package(default_visibility = ["//visibility:public"])
+
+CONFIGURE_ARGS = [
+    "--disable-nls",
+    "--without-readline",
+    "--without-mpfr",
+]
+
+GENERATED_FILES = [
+    "config.h",
+    "Makefile",
+    "support/Makefile",
+    "test/Makefile",
+]
+
+SUPPORT_SRCS = [
+    "support/dfa.c",
+    "support/getopt.c",
+    "support/getopt1.c",
+    "support/localeinfo.c",
+    "support/minrx.c",
+    "support/pma.c",
+    "support/random.c",
+    "support/regex.c",
+    "support/malloc/dynarray_at_failure.c",
+    "support/malloc/dynarray_emplace_enlarge.c",
+    "support/malloc/dynarray_finalize.c",
+    "support/malloc/dynarray_resize.c",
+    "support/malloc/dynarray_resize_clear.c",
+]
+
+GAWK_SRCS = [
+    "array.c",
+    "awkgram.c",
+    "builtin.c",
+    "cint_array.c",
+    "command.c",
+    "debug.c",
+    "eval.c",
+    "ext.c",
+    "field.c",
+    "floatcomp.c",
+    "gawkapi.c",
+    "gawkmisc.c",
+    "int_array.c",
+    "io.c",
+    "main.c",
+    "mpfr.c",
+    "msg.c",
+    "node.c",
+    "printf.c",
+    "profile.c",
+    "re.c",
+    "replace.c",
+    "str_array.c",
+    "symbol.c",
+    "version.c",
+]
+
+COMMON_COPTS = [
+    "-DHAVE_CONFIG_H",
+    "-DGAWK",
+    "-g",
+    "-O2",
+]
+
+filegroup(
+    name = "tree",
+    srcs = glob(["**"]),
+)
+
+filegroup(
+    name = "tests_tree",
+    srcs = glob(["test/**"]),
+)
+
+exports_files(["configure", "test/Maketests"] + glob(["test/*"]))
+
+genrule(
+    name = "generated_files",
+    srcs = [
+        ":configure",
+        ":tree",
+    ],
+    outs = ["generated/%s" % path for path in GENERATED_FILES],
+    cmd = """\
+set -e
+srcdir="$$(dirname "$(execpath :configure)")"
+execroot="$$PWD"
+builddir=$$(mktemp -d)
+mkdir -p "$$builddir/home"
+cp -aL "$$srcdir/." "$$builddir/src"
+chmod -R u+w "$$builddir/src"
+cd "$$builddir/src"
+env -i PATH=/usr/bin:/bin HOME="$$builddir/home" SOURCE_DATE_EPOCH=0 \
+    ./configure --disable-nls --without-readline --without-mpfr > "$$builddir/configure.log" 2>&1 || {
+        echo "--- configure failed; log follows ---" >&2
+        cat "$$builddir/configure.log" >&2
+        exit 1
+    }
+outdir="$$execroot/$(@D)/generated"
+for path in """ + " ".join(GENERATED_FILES) + """; do
+    mkdir -p "$$outdir/$$(dirname "$$path")"
+    cp "$$path" "$$outdir/$$path"
+done
+""",
+)
+
+cc_library(
+    name = "generated_config",
+    hdrs = [":generated_files"],
+    includes = ["generated"],
+)
+
+cc_library(
+    name = "source_headers",
+    hdrs = glob([
+        "*.h",
+        "support/**/*.h",
+    ]) + [
+        "posix/gawkmisc.c",
+        "support/charset.c",
+        "support/malloc/dynarray-skeleton.c",
+        "support/regcomp.c",
+        "support/regex_internal.c",
+        "support/regexec.c",
+    ],
+    includes = [
+        ".",
+        "support",
+    ],
+    deps = [":generated_config"],
+)
+
+cc_library(
+    name = "support",
+    srcs = SUPPORT_SRCS,
+    copts = COMMON_COPTS,
+    includes = [
+        ".",
+        "support",
+    ],
+    deps = [
+        ":generated_config",
+        ":source_headers",
+    ],
+)
+
+cc_binary(
+    name = "gawk",
+    srcs = GAWK_SRCS,
+    copts = COMMON_COPTS + [
+        "-DDEFPATH=\\\".:/usr/local/share/awk\\\"",
+        "-DDEFLIBPATH=\\\"/usr/local/lib/gawk\\\"",
+        "-DSHLIBEXT=\\\"so\\\"",
+        "-DLOCALEDIR=\\\"/usr/local/share/locale\\\"",
+    ],
+    includes = [
+        ".",
+        "support",
+    ],
+    linkopts = ["-lm"],
+    deps = [
+        ":generated_config",
+        ":source_headers",
+        ":support",
+    ],
+)

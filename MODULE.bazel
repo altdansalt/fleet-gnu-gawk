@@ -1,0 +1,21 @@
+module(name = "gnu_gawk", version = "0.1.0")
+
+bazel_dep(name = "hello_build", version = "0.1.0")
+bazel_dep(name = "rules_cc", version = "0.2.17")
+bazel_dep(name = "rules_shell", version = "0.6.1")
+
+git_override(
+    module_name = "hello_build",
+    remote = "https://github.com/altdansalt/hello-build.git",
+    commit = "eaff8fc2ecece3ab9a56b8fb4674c4593531938f",
+)
+
+http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+http_archive(
+    name = "gnu_gawk_src",
+    build_file = "//:gnu_gawk.BUILD.bazel",
+    sha256 = "3dd430f0cd3b4428c6c3f6afc021b9cd3c1f8c93f7a688dc268ca428a90b4ac1",
+    strip_prefix = "gawk-5.4.0",
+    url = "https://ftp.gnu.org/gnu/gawk/gawk-5.4.0.tar.xz",
+)

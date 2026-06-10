@@ -1,0 +1,1 @@
+test/*.awk unwired gawk tests are recipe-special, extension-module, locale-sensitive, or not yet wired plain Maketests recipes; see README and docs/ports/gnu-gawk.md for counts and scope.

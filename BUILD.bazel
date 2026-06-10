@@ -1,0 +1,179 @@
+load("@hello_build//tools:autotools.bzl", "configure_make")
+load("@hello_build//tools:contract.bzl", "port_contract_test")
+load("@hello_build//tools:inventory.bzl", "upstream_inventory_test")
+load("@hello_build//tools:parity.bzl", "parity_test")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+CONFIGURE_ARGS = [
+    "--disable-nls",
+    "--without-readline",
+    "--without-mpfr",
+]
+
+WIRED_TESTS = [
+    "test/anchgsub.awk",
+    "test/anchor.awk",
+    "test/arrayind1.awk",
+    "test/arrayind2.awk",
+    "test/arrayind3.awk",
+    "test/arrayparm.awk",
+    "test/arrayprm2.awk",
+    "test/arrayprm3.awk",
+    "test/arrayref.awk",
+    "test/arrymem1.awk",
+    "test/arryref2.awk",
+    "test/arryref3.awk",
+    "test/arryref4.awk",
+    "test/arryref5.awk",
+    "test/arynasty.awk",
+    "test/aryprm1.awk",
+    "test/aryprm2.awk",
+    "test/aryprm3.awk",
+    "test/aryprm4.awk",
+    "test/aryprm5.awk",
+    "test/aryprm6.awk",
+    "test/aryprm7.awk",
+    "test/aryprm8.awk",
+    "test/aryprm9.awk",
+    "test/arysubnm.awk",
+    "test/aryunasgn.awk",
+    "test/asgext.awk",
+    "test/assignnumfield.awk",
+    "test/assignnumfield2.awk",
+    "test/back89.awk",
+    "test/backgsub.awk",
+    "test/badassign1.awk",
+    "test/badbuild.awk",
+    "test/callparam.awk",
+    "test/childin.awk",
+    "test/close_status.awk",
+    "test/closebad.awk",
+    "test/clsflnam.awk",
+    "test/compare2.awk",
+    "test/concat1.awk",
+    "test/concat2.awk",
+    "test/concat3.awk",
+    "test/concat4.awk",
+    "test/concat5.awk",
+    "test/convfmt.awk",
+    "test/datanonl.awk",
+    "test/delargv.awk",
+    "test/delarpm2.awk",
+    "test/delarprm.awk",
+    "test/delfunc.awk",
+    "test/dfacheck2.awk",
+    "test/dfamb1.awk",
+    "test/dfastress.awk",
+    "test/divzero.awk",
+    "test/divzero2.awk",
+    "test/dynlj.awk",
+    "test/elemnew5.awk",
+    "test/elemnew6.awk",
+    "test/eofsplit.awk",
+    "test/exit2.awk",
+]
+
+configure_make(
+    name = "legacy_build",
+    srcs = ["@gnu_gawk_src//:tree"],
+    configure = "@gnu_gawk_src//:configure",
+    configure_args = CONFIGURE_ARGS,
+    out_binaries = ["gawk"],
+)
+
+alias(
+    name = "legacy_binary",
+    actual = ":legacy_build_gawk",
+)
+
+sh_test(
+    name = "legacy_test",
+    size = "medium",
+    srcs = ["tests/run_upstream_tests.sh"],
+    args = [
+        "$(rootpath :legacy_binary)",
+        "$(rootpath @gnu_gawk_src//:test/Maketests)",
+    ] + [
+        "$(rootpath @gnu_gawk_src//:%s)" % test
+        for test in WIRED_TESTS
+    ],
+    data = [
+        ":legacy_binary",
+        "@gnu_gawk_src//:test/Maketests",
+        "@gnu_gawk_src//:tests_tree",
+    ] + [
+        "@gnu_gawk_src//:%s" % test
+        for test in WIRED_TESTS
+    ],
+)
+
+alias(
+    name = "bazel_build",
+    actual = "@gnu_gawk_src//:gawk",
+)
+
+alias(
+    name = "bazel_binary",
+    actual = "@gnu_gawk_src//:gawk",
+)
+
+sh_test(
+    name = "bazel_test",
+    size = "medium",
+    srcs = ["tests/run_upstream_tests.sh"],
+    args = [
+        "$(rootpath :bazel_binary)",
+        "$(rootpath @gnu_gawk_src//:test/Maketests)",
+    ] + [
+        "$(rootpath @gnu_gawk_src//:%s)" % test
+        for test in WIRED_TESTS
+    ],
+    data = [
+        ":bazel_binary",
+        "@gnu_gawk_src//:test/Maketests",
+        "@gnu_gawk_src//:tests_tree",
+    ] + [
+        "@gnu_gawk_src//:%s" % test
+        for test in WIRED_TESTS
+    ],
+)
+
+sh_test(
+    name = "suite_polarity_test",
+    size = "small",
+    srcs = ["tests/suite_polarity.sh"],
+    args = [
+        "$(rootpath tests/run_upstream_tests.sh)",
+        "$(rootpath @gnu_gawk_src//:test/Maketests)",
+        "$(rootpath @gnu_gawk_src//:test/anchgsub.awk)",
+    ],
+    data = [
+        "tests/run_upstream_tests.sh",
+        "@gnu_gawk_src//:test/Maketests",
+        "@gnu_gawk_src//:tests_tree",
+        "@gnu_gawk_src//:test/anchgsub.awk",
+    ],
+)
+
+parity_test(
+    name = "parity_test",
+    size = "small",
+    bazel_binary = ":bazel_binary",
+    cases_jsonl = "parity_cases.jsonl",
+    legacy_binary = ":legacy_binary",
+)
+
+upstream_inventory_test(
+    name = "upstream_inventory_test",
+    exclusions_file = "upstream_inventory_exclusions.txt",
+    patterns = ["test/*.awk"],
+    repo_hint = "gnu_gawk_src",
+    tree = "@gnu_gawk_src//:tests_tree",
+    wired = WIRED_TESTS,
+)
+
+port_contract_test(
+    name = "port_contract_test",
+    upstream = "UPSTREAM",
+    repo_name = "gnu_gawk",
+)
