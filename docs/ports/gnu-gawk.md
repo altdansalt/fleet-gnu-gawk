@@ -35,3 +35,19 @@ The port is honest but incomplete: it proves the gawk binary can be built native
 ## Residue
 
 Expand `WIRED_TESTS` to all 440 plain recipes that passed the scout run, then add native extension-module builds and transcribe recipe-special targets where they are stable under Bazel sandboxing.
+
+## Review (Claude, 2026-06-11, adversarial pass)
+
+- Accepted. Verified hands-on: 621 files reconcile (60 wired / 561
+  excluded); 60/60 identical both sides; the driver replicates the exact
+  Maketests plain recipe (AWKPATH, .in stdin, EXIT CODE capture,
+  byte-cmp vs .ok); native cc_binary on the Bazel side; polarity canary
+  additionally asserts the failure shows FAIL: lines. README carries the
+  full scout numbers (543 targets / 455 plain / 440 scout-passed).
+- Review note, harvested into the skill: "first 60 *passing* plain
+  recipes" is outcome-based subset selection — survivor bias. The parity
+  claim on the wired 60 is valid, but subsets should be chosen by class,
+  with un-run remainder labeled "not yet evaluated" and any
+  scout-failing tests itemized, not silently folded into a catch-all.
+- Residual: ~380 more plain recipes are wireable by simply extending the
+  list — the natural next iteration for this port.
